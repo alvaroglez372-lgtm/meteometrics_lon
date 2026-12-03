@@ -42,7 +42,7 @@ try:
     )
 
     # Trata el valor centinela como dato ausente.
-    df[columnas_numericas] = df[columnas_numericas].replace(-999.0, pd.NA)
+    df[columnas_numericas] = df[columnas_numericas].replace(-999.0, float("nan"))
 
     claves = ["city", "year", "month"]
     df = df.drop_duplicates(subset=claves)
@@ -120,6 +120,19 @@ try:
     ).agg(
         temperature_max_absolute=("metrics.temperature.max", "max"),
         temperature_min_absolute=("metrics.temperature.min", "min"),
+    )
+
+    # Crea la carpeta de salida y guarda los tres DataFrames con el motor PyArrow.
+    carpeta_data = Path(__file__).with_name("data")
+    carpeta_data.mkdir(parents=True, exist_ok=True)
+    df_total.to_parquet(
+        carpeta_data / "df_total.parquet", engine="pyarrow", index=False
+    )
+    resumen_ciudad.to_parquet(
+        carpeta_data / "resumen_ciudad.parquet", engine="pyarrow", index=False
+    )
+    resumen_anual.to_parquet(
+        carpeta_data / "resumen_anual.parquet", engine="pyarrow", index=False
     )
 
     print(df_total)
