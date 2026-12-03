@@ -77,7 +77,56 @@ try:
         encoding="utf-8",
     )
 
-    print(df)
+    df_total = df
+
+    # Calcula la amplitud térmica y la lluvia acumulada por ciudad y año.
+    df_total["thermal_range"] = (
+        df_total["metrics.temperature.max"] - df_total["metrics.temperature.min"]
+    )
+    df_total["cumulative_rain_year"] = df_total.groupby(
+        ["city", "year"]
+    )["metrics.precipitation.avg"].cumsum()
+
+    # La lluvia se normaliza contra el máximo histórico observado en cada ciudad.
+    max_lluvia_ciudad = df_total.groupby("city")[
+        "metrics.precipitation.avg"
+    ].transform("max")
+    df_total["kpi.heat_stress_index"] = df_total[
+        "metrics.temperature.max"
+    ] * (
+        1
+        - df_total["metrics.precipitation.avg"].div(
+            max_lluvia_ciudad.where(max_lluvia_ciudad.ne(0))
+        )
+    )
+
+    # Compara cada media mensual con el histórico de su propia ciudad.
+    media_ciudad = df_total.groupby("city")[
+        "metrics.temperature.avg"
+    ].transform("mean")
+    desviacion_ciudad = df_total.groupby("city")[
+        "metrics.temperature.avg"
+    ].transform("std")
+    df_total["kpi.temp_zscore"] = (
+        df_total["metrics.temperature.avg"] - media_ciudad
+    ).div(desviacion_ciudad.where(desviacion_ciudad.ne(0)))
+
+    resumen_ciudad = df_total.groupby("city", as_index=False).agg(
+        temperature_mean_historical=("metrics.temperature.avg", "mean"),
+        total_rain_mm=("metrics.precipitation.avg", "sum"),
+    )
+    resumen_anual = df_total.groupby(
+        ["city", "year"], as_index=False
+    ).agg(
+        temperature_max_absolute=("metrics.temperature.max", "max"),
+        temperature_min_absolute=("metrics.temperature.min", "min"),
+    )
+
+    print(df_total)
+    print("\nResumen por ciudad:")
+    print(resumen_ciudad)
+    print("\nResumen anual:")
+    print(resumen_anual)
 
 except requests.exceptions.RequestException as e:
     print(f'Error en la petición: {e}')
