@@ -1,5 +1,7 @@
 # Meteorología de Madrid y Londres
 
+[**Abrir el dashboard interactivo en Streamlit**](https://meteometricslon-utxgkrv5cht3zgvgg8wnce.streamlit.app/)
+
 Proyecto de análisis de datos meteorológicos históricos obtenidos desde la API
 de Meteometrics. El flujo descarga los datos de Madrid y Londres, los limpia y
 normaliza, calcula indicadores y resúmenes, y los guarda en formato Parquet.
