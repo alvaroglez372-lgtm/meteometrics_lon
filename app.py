@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import requests
 import pandas as pd
 
@@ -22,6 +24,59 @@ try:
     df_londres.insert(0, "city", "Londres")
 
     df = pd.concat([df_madrid, df_londres], ignore_index=True)
+
+    registros_iniciales = len(df)
+    columnas_unidad = [
+        "metrics.temperature.unit",
+        "metrics.precipitation.unit",
+    ]
+    columnas_metricas = df.columns[
+        df.columns.str.startswith("metrics.")
+    ].difference(columnas_unidad)
+    columnas_numericas = df.columns.difference(["city", *columnas_unidad])
+
+    # Corrige el separador decimal antes de convertir los valores a números.
+    df[columnas_metricas] = df[columnas_metricas].replace(",", ".", regex=True)
+    df[columnas_numericas] = df[columnas_numericas].apply(
+        pd.to_numeric, errors="coerce"
+    )
+
+    # Trata el valor centinela como dato ausente.
+    df[columnas_numericas] = df[columnas_numericas].replace(-999.0, pd.NA)
+
+    claves = ["city", "year", "month"]
+    df = df.drop_duplicates(subset=claves)
+    registros_borrados = registros_iniciales - len(df)
+    df = df.sort_values(claves, ignore_index=True)
+
+    # Convierte únicamente las filas cuyas unidades originales lo requieren.
+    temperatura_en_fahrenheit = df["metrics.temperature.unit"].eq("F")
+    columnas_temperatura = [
+        "metrics.temperature.max",
+        "metrics.temperature.avg",
+        "metrics.temperature.min",
+    ]
+    df.loc[temperatura_en_fahrenheit, columnas_temperatura] = (
+        df.loc[temperatura_en_fahrenheit, columnas_temperatura] - 32
+    ) * 5 / 9
+    df.loc[temperatura_en_fahrenheit, "metrics.temperature.unit"] = "C"
+
+    lluvia_en_pulgadas = df["metrics.precipitation.unit"].eq("inches")
+    df.loc[lluvia_en_pulgadas, "metrics.precipitation.avg"] = (
+        df.loc[lluvia_en_pulgadas, "metrics.precipitation.avg"] * 25.4
+    )
+    df.loc[lluvia_en_pulgadas, "metrics.precipitation.unit"] = "mm"
+
+    # Guarda un resumen de los registros antes y después de eliminar duplicados.
+    informe = Path(__file__).with_name("informe_limpieza.txt")
+    informe.write_text(
+        "Informe de limpieza de datos meteorológicos\n"
+        f"Registros iniciales: {registros_iniciales}\n"
+        f"Registros borrados: {registros_borrados}\n"
+        f"Registros finales: {len(df)}\n",
+        encoding="utf-8",
+    )
+
     print(df)
 
 except requests.exceptions.RequestException as e:
